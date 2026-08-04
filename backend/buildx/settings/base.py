@@ -111,7 +111,7 @@ CELERY_TASK_QUEUES = {
 # ─── REST Framework ───────────────────────────────────────────
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.accounts.auth.MongoJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
@@ -150,6 +150,8 @@ CORS_ALLOW_HEADERS = [
 
 # ─── LLM / OpenRouter ─────────────────────────────────────────
 OPENROUTER_API_KEY = env('OPENROUTER_API_KEY', default='')
+OPENROUTER_API_KEY_GEMINI = env('OPENROUTER_API_KEY_GEMINI', default='')
+OPENROUTER_API_KEY_DEEPSEEK = env('OPENROUTER_API_KEY_DEEPSEEK', default='')
 OPENROUTER_BASE_URL = env('OPENROUTER_BASE_URL', default='https://openrouter.ai/api/v1')
 LLM_DEFAULT_MODEL = env('LLM_DEFAULT_MODEL', default='openai/gpt-4o-mini')
 LLM_PREMIUM_MODEL = env('LLM_PREMIUM_MODEL', default='anthropic/claude-3.5-sonnet')

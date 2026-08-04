@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { projectApi } from '../services/api';
+import { projectApi, agentApi } from '../services/api';
 import useStore from '../store/useStore';
 import { Activity, Database, FileCode2, Play, Users, GitBranch, TerminalSquare, Loader2 } from 'lucide-react';
 
@@ -8,6 +8,8 @@ const ProjectPage = () => {
   const { projectId } = useParams();
   const [project, setProject] = useState(null);
   const [runs, setRuns] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const setActiveProject = useStore(state => state.setActiveProject);
 
   useEffect(() => {
     const loadProject = async () => {

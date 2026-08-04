@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core import db
+from apps.projects import preview as preview_manager
 
 logger = logging.getLogger(__name__)
 
@@ -188,3 +189,50 @@ def project_tech_debt(request, project_id):
         'file_path': d.get('file_path', ''),
         'created_at': d['created_at'].isoformat(),
     } for d in debts])
+
+
+# ─── Preview Endpoints ────────────────────────────────────────────────────────
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def project_preview_start(request, project_id):
+    """Spin up a live preview server for the project's generated code."""
+    user_id = request.user.id
+    project = db.projects().find_one({'_id': project_id, 'owner_id': user_id})
+    if not project:
+        return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    try:
+        result = preview_manager.start_preview(project_id)
+        return Response(result, status=status.HTTP_200_OK)
+    except FileNotFoundError as e:
+        return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        logger.error(f"Preview start error for {project_id}: {e}")
+        return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def project_preview_stop(request, project_id):
+    """Stop the running preview server for this project."""
+    user_id = request.user.id
+    project = db.projects().find_one({'_id': project_id, 'owner_id': user_id})
+    if not project:
+        return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    result = preview_manager.stop_preview(project_id)
+    return Response(result, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def project_preview_status(request, project_id):
+    """Check if a preview server is running and get its URL."""
+    user_id = request.user.id
+    project = db.projects().find_one({'_id': project_id, 'owner_id': user_id})
+    if not project:
+        return Response({'error': 'Project not found'}, status=status.HTTP_404_NOT_FOUND)
+
+    result = preview_manager.get_preview_status(project_id)
+    return Response(result, status=status.HTTP_200_OK)

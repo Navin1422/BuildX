@@ -70,19 +70,20 @@ class MemoryMCPServer:
         db.memories().insert_one(doc)
         return {'status': 'success', 'memory_id': memory_id}
 
-    def search_memories(self, query: str, top_k: int = 5) -> list[dict]:
+    def search_memories(self, query: str = "", top_k: int = 5) -> list[dict]:
         """Text/semantic search over project memories."""
         results = []
         try:
             # Try text-index search first
-            results = list(db.memories().find({
-                'project_id': self.project_id,
-                '$text': {'$search': query}
-            }, {'score': {'$meta': 'textScore'}}).sort([('score', {'$meta': 'textScore'})]).limit(top_k))
+            if query:
+                results = list(db.memories().find({
+                    'project_id': self.project_id,
+                    '$text': {'$search': query}
+                }, {'score': {'$meta': 'textScore'}}).sort([('score', {'$meta': 'textScore'})]).limit(top_k))
         except Exception:
             pass
 
-        if not results:
+        if not results and query:
             # Fallback: simple regex search across title and content
             import re
             pattern = re.compile(re.escape(query), re.IGNORECASE)
@@ -108,7 +109,7 @@ class MemoryMCPServer:
             'created_at': d['created_at'].isoformat(),
         } for d in results]
 
-    def search_similar(self, query: str, top_k: int = 5) -> list[dict]:
+    def search_similar(self, query: str = "", top_k: int = 5) -> list[dict]:
         """
         Vector-similarity search over project memories.
         Falls back to search_memories if Atlas vector search isn't configured.

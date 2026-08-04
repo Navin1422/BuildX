@@ -98,14 +98,28 @@ class BaseAgent:
         
         # Ensure system prompt is present
         if not messages or not isinstance(messages[0], SystemMessage):
-            messages = [SystemMessage(content=self.get_system_prompt())] + list(messages)
+            anti_loop_instruction = (
+                "\n\nCRITICAL INSTRUCTIONS:\n"
+                "1. If a tool returns an error (e.g., 'path is required'), DO NOT repeat the exact same tool call. Fix the arguments.\n"
+                "2. When you have completed your tasks, output a final text summary to the user and DO NOT call any more tools."
+            )
+            messages = [SystemMessage(content=self.get_system_prompt() + anti_loop_instruction)] + list(messages)
+
+        # Circuit breaker if looping
+        current_iteration = state.get("iteration", 0)
+        if current_iteration == 5:
+            messages.append(SystemMessage(content="SYSTEM: You have made 5 tool calls. Please finish your task immediately and provide your final text summary without calling any more tools."))
+        elif current_iteration >= 8:
+            # Force stop by not calling LLM, just returning
+            from langchain_core.messages import AIMessage
+            return {"messages": [AIMessage(content="Forced stop due to excessive tool loops.")], "iteration": current_iteration + 1}
 
         response = self.llm_with_tools.invoke(messages)
         
         # Save to short term memory for real-time tracking
         self.stm.append_list('messages', {'role': 'assistant', 'content': response.content})
         
-        return {"messages": [response], "iteration": state.get("iteration", 0) + 1}
+        return {"messages": [response], "iteration": current_iteration + 1}
 
     def call_tools(self, state: AgentState):
         """Execute the tool calls requested by the LLM."""

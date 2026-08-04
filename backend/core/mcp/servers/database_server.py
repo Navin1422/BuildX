@@ -71,7 +71,7 @@ class DatabaseMCPServer:
             col.delete_many({})
             result = col.insert_many(documents)
             return {
-                'status': 'success', 
+                'status': 'success',
                 'inserted_count': len(result.inserted_ids)
             }
         except Exception as e:

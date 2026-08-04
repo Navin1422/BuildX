@@ -14,9 +14,12 @@ MCP_SERVERS = {
         "id": "filesystem",
         "name": "Filesystem MCP Server",
         "description": "Read/write files in the project sandbox directory",
-        "transport": "stdio",
-        "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-filesystem"],
+        # Native Python module — replaces the broken stdio/npx transport.
+        # The @modelcontextprotocol/server-filesystem requires a persistent
+        # long-lived stdio process with a full MCP handshake; a one-shot
+        # subprocess.run() cannot satisfy that protocol.
+        "transport": "python_module",
+        "module": "core.mcp.servers.filesystem_server",
         "env_extras": {},
         "allowed_agents": ["planner", "architect", "frontend", "backend_dev",
                            "reviewer", "testing", "documentation", "deployment", "memory"],

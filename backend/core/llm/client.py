@@ -13,17 +13,25 @@ def get_llm(model: str = None, temperature: float = 0.7, max_tokens: int = 4000)
     """
     Get a LangChain ChatModel instance configured for OpenRouter.
     Defaults to LLM_DEFAULT_MODEL if not specified.
+    Uses model-specific API keys if configured.
     """
     model_name = model or settings.LLM_DEFAULT_MODEL
     
-    if not settings.OPENROUTER_API_KEY:
-        logger.warning("OPENROUTER_API_KEY is not set. LLM calls will fail.")
+    # Determine the appropriate OpenRouter API key based on the model name
+    api_key = settings.OPENROUTER_API_KEY
+    if "gemini" in model_name.lower():
+        api_key = getattr(settings, "OPENROUTER_API_KEY_GEMINI", "") or api_key
+    elif "deepseek" in model_name.lower():
+        api_key = getattr(settings, "OPENROUTER_API_KEY_DEEPSEEK", "") or api_key
+        
+    if not api_key:
+        logger.warning(f"No OpenRouter API key found for model {model_name}. LLM calls will fail.")
         
     return ChatOpenAI(
         model=model_name,
         temperature=temperature,
         max_tokens=max_tokens,
-        openai_api_key=settings.OPENROUTER_API_KEY,
+        openai_api_key=api_key,
         openai_api_base=settings.OPENROUTER_BASE_URL,
         default_headers={
             "HTTP-Referer": "https://buildx.dev", # OpenRouter requires this

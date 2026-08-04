@@ -59,13 +59,15 @@ class MCPClient:
         """Call an in-process Python MCP server."""
         module_path = server['module']
         # Dynamically import and call the server function
-        parts = module_path.rsplit('.', 1)
-        if len(parts) != 2:
-            return {'success': False, 'result': None, 'error': 'Invalid module path'}
-
         import importlib
-        module = importlib.import_module(parts[0])
-        server_class = getattr(module, parts[1].split('_')[0].capitalize() + 'MCPServer', None)
+        try:
+            module = importlib.import_module(module_path)
+        except ImportError as e:
+            return {'success': False, 'result': None, 'error': f'Failed to import module {module_path}: {e}'}
+
+        module_name = module_path.split('.')[-1]
+        class_name = module_name.split('_')[0].capitalize() + 'MCPServer'
+        server_class = getattr(module, class_name, None)
 
         if server_class is None:
             # Try function-based approach

@@ -51,17 +51,36 @@ def run_workflow_async(self, project_id: str, workflow_id: str, input_data: str)
         'message': 'Full workflow started. Agents will run in sequence.',
     })
 
+    # Generate unique run IDs for each agent in the chain
+    steps = ['planner', 'architect', 'backend_dev', 'frontend', 'reviewer', 'testing', 'documentation', 'memory']
+    run_ids = {}
+    import uuid
+    from datetime import datetime, timezone
+
+    for step in steps:
+        run_ids[step] = str(uuid.uuid4())
+        # Pre-register the runs in the DB so they appear in the UI and can be updated
+        db.agent_runs().insert_one({
+            '_id': run_ids[step],
+            'project_id': project_id,
+            'workflow_id': workflow_id,
+            'agent_type': step,
+            'status': 'queued',
+            'input': input_data if step == 'planner' else f"Continue the project build workflow as the {step} agent.",
+            'created_at': datetime.now(timezone.utc),
+        })
+
     # Build the full pipeline chain
     # Each step passes its output as input_data to the next (via .si — immutable signatures — we don't chain data)
     workflow_chain = chain(
-        run_single_agent_async.si(project_id, workflow_id, 'planner',        input_data).set(queue='planner'),
-        run_single_agent_async.si(project_id, workflow_id, 'architect',      '').set(queue='architect'),
-        run_single_agent_async.si(project_id, workflow_id, 'backend_dev',    '').set(queue='backend_dev'),
-        run_single_agent_async.si(project_id, workflow_id, 'frontend',       '').set(queue='frontend'),
-        run_single_agent_async.si(project_id, workflow_id, 'reviewer',       '').set(queue='reviewer'),
-        run_single_agent_async.si(project_id, workflow_id, 'testing',        '').set(queue='testing'),
-        run_single_agent_async.si(project_id, workflow_id, 'documentation',  '').set(queue='documentation'),
-        run_single_agent_async.si(project_id, workflow_id, 'memory',         '').set(queue='memory'),
+        run_single_agent_async.si(project_id, run_ids['planner'],       'planner',        input_data).set(queue='planner'),
+        run_single_agent_async.si(project_id, run_ids['architect'],     'architect',      '').set(queue='architect'),
+        run_single_agent_async.si(project_id, run_ids['backend_dev'],   'backend_dev',    '').set(queue='backend_dev'),
+        run_single_agent_async.si(project_id, run_ids['frontend'],      'frontend',       '').set(queue='frontend'),
+        run_single_agent_async.si(project_id, run_ids['reviewer'],      'reviewer',       '').set(queue='reviewer'),
+        run_single_agent_async.si(project_id, run_ids['testing'],       'testing',        '').set(queue='testing'),
+        run_single_agent_async.si(project_id, run_ids['documentation'], 'documentation',  '').set(queue='documentation'),
+        run_single_agent_async.si(project_id, run_ids['memory'],        'memory',         '').set(queue='memory'),
     )
 
     workflow_chain.apply_async()
@@ -103,12 +122,7 @@ def run_single_agent_async(self, project_id: str, run_id: str, agent_type: str, 
             agent = AgentClass(project_id, run_id)
             output = agent.run(input_data or f"Continue the project build workflow as the {agent_type} agent.")
 
-            # Extract token usage from LangChain callbacks if available
-            # (LangChain attaches usage_metadata to the last message when supported)
-            try:
-                last_msg = agent.graph.get_state(None) if hasattr(agent.graph, 'get_state') else None
-            except Exception:
-                last_msg = None
+            # Token usage extraction would go here if supported by the LLM callbacks
 
         except Exception as e:
             logger.error(f"Agent '{agent_type}' failed: {e}", exc_info=True)
@@ -144,4 +158,3 @@ def run_single_agent_async(self, project_id: str, run_id: str, agent_type: str, 
     })
 
     return output
-

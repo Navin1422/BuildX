@@ -58,7 +58,11 @@ export const projectApi = {
   getFiles: (id) => api.get(`/projects/${id}/files/`),
   getFileContent: (id, path) => api.get(`/projects/${id}/files/${encodeURIComponent(path)}/`),
   getDecisions: (id) => api.get(`/projects/${id}/decisions/`),
+  startPreview: (id) => api.post(`/projects/${id}/preview/start/`),
+  stopPreview: (id) => api.post(`/projects/${id}/preview/stop/`),
+  getPreviewStatus: (id) => api.get(`/projects/${id}/preview/status/`),
 };
+
 
 export const agentApi = {
   runWorkflow: (projectId, input) => api.post(`/projects/${projectId}/agents/run/`, { input }),

@@ -1,0 +1,33 @@
+# Environments
+.env
+.env.local
+.env.*.local
+frontend/.env.local
+
+# Python
+**/__pycache__/
+*.py[cod]
+*$py.class
+backend/buildx/
+.venv/
+venv/
+ENV/
+
+# Databases
+*.sqlite3
+backend/db.sqlite3
+
+# System files
+.DS_Store
+Thumbs.db
+*/.DS_Store
+**/.DS_Store
+
+# Projects data folder
+projects/
+
+# Frontend dependencies and builds
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
