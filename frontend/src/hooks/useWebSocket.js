@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import useStore from '../store/useStore';
+import { isLocalToken } from '../services/localAuth';
 
 export function useWebSocket(projectId) {
   const [messages, setMessages] = useState([]);
@@ -14,11 +15,14 @@ export function useWebSocket(projectId) {
   }, [token]);
 
   const connect = useCallback(() => {
-    if (!projectId || !tokenRef.current) return;
+    if (!projectId || !tokenRef.current || isLocalToken(tokenRef.current)) return;
     // Don't open a second connection if one is already open or connecting
     if (wsRef.current && (wsRef.current.readyState === WebSocket.OPEN || wsRef.current.readyState === WebSocket.CONNECTING)) return;
 
-    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+    const wsUrl =
+      localStorage.getItem('buildx-custom-ws-url') ||
+      import.meta.env.VITE_WS_URL ||
+      'ws://localhost:8000';
     const ws = new WebSocket(`${wsUrl}/ws/projects/${projectId}/agents/?token=${tokenRef.current}`);
 
     ws.onopen = () => {

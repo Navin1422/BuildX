@@ -8,12 +8,14 @@ const useStore = create(
       token: null,
       refreshToken: null,
       activeProject: null,
+      composerPrompt: '',
 
       setAuth: (user, token, refreshToken) => set({ user, token, refreshToken }),
       setTokens: (token, refreshToken) => set({ token, refreshToken }),
       logout: () => set({ user: null, token: null, refreshToken: null, activeProject: null }),
       
       setActiveProject: (project) => set({ activeProject: project }),
+      setComposerPrompt: (composerPrompt) => set({ composerPrompt }),
     }),
     {
       name: 'buildx-storage', // name of the item in the storage (must be unique)

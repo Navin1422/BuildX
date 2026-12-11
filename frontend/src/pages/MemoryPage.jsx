@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Database, GitBranch, TerminalSquare, Loader2, Search, BrainCircuit } from 'lucide-react';
+import { GitBranch, TerminalSquare, Loader2, Search, BrainCircuit } from 'lucide-react';
 import { memoryApi, projectApi } from '../services/api';
 
 const MemoryPage = () => {
-  const { projectId } = useParams();
+  const { projectId: routeProjectId } = useParams();
+  const activeProjectId = routeProjectId || 'demo-saas-app';
   const [decisions, setDecisions] = useState([]);
   const [memories, setMemories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -12,24 +13,21 @@ const MemoryPage = () => {
   const [searchResults, setSearchResults] = useState(null);
 
   useEffect(() => {
-    fetchData();
-  }, [projectId]);
-
-  const fetchData = async () => {
-    setIsLoading(true);
-    try {
-      const [decisionsRes, memoriesRes] = await Promise.all([
-        projectApi.getDecisions(projectId),
-        memoryApi.list(projectId)
-      ]);
-      setDecisions(decisionsRes.data);
-      setMemories(memoriesRes.data);
-    } catch (error) {
-      console.error('Failed to fetch memory data', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    let active = true;
+    Promise.all([projectApi.getDecisions(activeProjectId), memoryApi.list(activeProjectId)])
+      .then(([decisionsRes, memoriesRes]) => {
+        if (!active) return;
+        setDecisions(Array.isArray(decisionsRes.data) ? decisionsRes.data : []);
+        setMemories(Array.isArray(memoriesRes.data) ? memoriesRes.data : []);
+      })
+      .catch((error) => console.error('Failed to fetch memory data', error))
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeProjectId]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -37,10 +35,10 @@ const MemoryPage = () => {
       setSearchResults(null);
       return;
     }
-    
+
     try {
-      const res = await memoryApi.search(projectId, searchQuery);
-      setSearchResults(res.data);
+      const res = await memoryApi.search(activeProjectId, searchQuery);
+      setSearchResults(Array.isArray(res.data) ? res.data : []);
     } catch (error) {
       console.error('Search failed', error);
     }
@@ -49,76 +47,74 @@ const MemoryPage = () => {
   if (isLoading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <Loader2 size={32} className="text-violet-500 animate-spin" />
+        <Loader2 size={28} className="text-blue-600 animate-spin" />
       </div>
     );
   }
 
-  const renderContent = (content) => {
-    // Simple markdown-ish rendering for MVP
-    return content.split('\n').map((line, i) => (
-      <p key={i} className="mb-2">{line}</p>
+  const renderContent = (content) =>
+    (content || '').split('\n').map((line, i) => (
+      <p key={i} className="mb-1.5 last:mb-0">
+        {line}
+      </p>
     ));
-  };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
-      <div className="flex justify-between items-center">
+    <div className="max-w-5xl mx-auto p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h2 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-            <BrainCircuit className="text-blue-400" size={32} />
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <BrainCircuit className="text-blue-600" size={26} />
             Project Memory
           </h2>
-          <p className="text-slate-400 mt-1">
+          <p className="text-slate-500 text-sm mt-1">
             Review architectural decisions and semantic context stored by the AI agents.
           </p>
         </div>
-        
-        {/* Semantic Search Bar */}
-        <form onSubmit={handleSearch} className="relative w-96">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+
+        <form onSubmit={handleSearch} className="relative w-full sm:w-80">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Semantic search across memory..."
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500 transition-all"
           />
         </form>
       </div>
 
       {searchResults && (
-        <div className="glass-panel p-6 rounded-2xl border border-blue-500/50 mb-8">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <Search size={20} className="text-blue-400" />
+        <div className="bg-blue-50/40 p-6 rounded-2xl border border-blue-200">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Search size={18} className="text-blue-600" />
               Search Results
             </h3>
-            <button 
-              onClick={() => { setSearchQuery(''); setSearchResults(null); }}
-              className="text-sm text-slate-400 hover:text-white"
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setSearchResults(null);
+              }}
+              className="text-xs font-medium text-slate-500 hover:text-slate-900"
             >
               Clear
             </button>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-3">
             {searchResults.length === 0 ? (
-              <p className="text-slate-400">No matching context found.</p>
+              <p className="text-slate-500 text-sm">No matching context found.</p>
             ) : (
               searchResults.map((res) => (
-                <div key={res.id} className="bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
-                  <div className="flex gap-2 mb-2">
-                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20 uppercase tracking-wider">
+                <div key={res.id} className="bg-white p-4 rounded-xl border border-slate-200">
+                  <div className="flex gap-2 mb-2 items-center">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200 uppercase">
                       {res.type}
                     </span>
-                    <span className="text-xs text-slate-500">
-                      Score: {res.score?.toFixed(2) || 'N/A'}
-                    </span>
+                    <span className="text-xs text-slate-400">Score: {res.score?.toFixed(2) || 'N/A'}</span>
                   </div>
-                  <h4 className="font-semibold text-white mb-2">{res.title}</h4>
-                  <div className="text-sm text-slate-300">
-                    {renderContent(res.content)}
-                  </div>
+                  <h4 className="font-semibold text-slate-900 mb-1.5">{res.title}</h4>
+                  <div className="text-sm text-slate-600">{renderContent(res.content)}</div>
                 </div>
               ))
             )}
@@ -126,38 +122,37 @@ const MemoryPage = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Architectural Decisions */}
         <section>
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center border border-amber-500/20">
-              <GitBranch size={20} className="text-amber-400" />
+          <div className="flex items-center gap-2.5 mb-4">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+              <GitBranch size={18} className="text-amber-600" />
             </div>
-            <h3 className="text-xl font-bold text-white">Architectural Decisions</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Architectural Decisions</h3>
           </div>
-          
-          <div className="space-y-4">
+
+          <div className="space-y-3">
             {decisions.length === 0 ? (
-              <div className="glass-panel p-8 rounded-2xl text-center text-slate-400 border border-slate-700/50">
+              <div className="bg-slate-50/70 p-8 rounded-2xl text-center text-slate-500 text-sm border border-dashed border-slate-200">
                 No architectural decisions recorded yet. Run the Architect agent.
               </div>
             ) : (
               decisions.map((decision) => (
-                <div key={decision.id} className="glass-panel p-6 rounded-2xl border border-slate-700/50 hover:border-amber-500/30 transition-colors">
-                  <h4 className="text-lg font-bold text-white mb-3">{decision.title}</h4>
-                  <div className="bg-slate-900/50 rounded-lg p-4 mb-4 text-sm text-slate-300 border border-slate-700/50">
-                    <strong className="text-slate-400 block mb-1">Rationale:</strong>
+                <div key={decision.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                  <h4 className="text-base font-semibold text-slate-900 mb-2.5">{decision.title}</h4>
+                  <div className="bg-slate-50 rounded-xl p-3.5 mb-3 text-sm text-slate-700 border border-slate-200/80">
+                    <strong className="text-slate-500 text-xs uppercase block mb-1">Rationale</strong>
                     {renderContent(decision.rationale)}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {decision.tags?.map(tag => (
-                      <span key={tag} className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                  <div className="flex flex-wrap gap-1.5">
+                    {decision.tags?.map((tag) => (
+                      <span key={tag} className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
                         {tag}
                       </span>
                     ))}
                   </div>
-                  <div className="mt-4 pt-4 border-t border-slate-700/50 text-xs text-slate-500 font-medium">
+                  <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-400">
                     Recorded on {new Date(decision.created_at).toLocaleString()}
                   </div>
                 </div>
@@ -168,43 +163,42 @@ const MemoryPage = () => {
 
         {/* General Memories */}
         <section>
-          <div className="flex items-center gap-2 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center border border-violet-500/20">
-              <TerminalSquare size={20} className="text-violet-400" />
+          <div className="flex items-center gap-2.5 mb-4">
+            <div className="w-9 h-9 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-center">
+              <TerminalSquare size={18} className="text-violet-600" />
             </div>
-            <h3 className="text-xl font-bold text-white">General Context & Learnings</h3>
+            <h3 className="text-lg font-semibold text-slate-900">General Context &amp; Learnings</h3>
           </div>
-          
-          <div className="space-y-4">
+
+          <div className="space-y-3">
             {memories.length === 0 ? (
-              <div className="glass-panel p-8 rounded-2xl text-center text-slate-400 border border-slate-700/50">
+              <div className="bg-slate-50/70 p-8 rounded-2xl text-center text-slate-500 text-sm border border-dashed border-slate-200">
                 No memories recorded yet. Agents will consolidate memory automatically.
               </div>
             ) : (
-              memories.filter(m => m.type !== 'decision').map((memory) => (
-                <div key={memory.id} className="glass-panel p-6 rounded-2xl border border-slate-700/50 hover:border-violet-500/30 transition-colors">
-                  <div className="flex gap-2 mb-3">
-                    <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20 uppercase tracking-wider">
-                      {memory.type}
-                    </span>
-                  </div>
-                  {memory.title && <h4 className="font-semibold text-white mb-2">{memory.title}</h4>}
-                  <div className="text-sm text-slate-300 prose prose-invert max-w-none">
-                    {renderContent(memory.content)}
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {memory.tags?.map(tag => (
-                      <span key={tag} className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-                        {tag}
+              memories
+                .filter((m) => m.type !== 'decision')
+                .map((memory) => (
+                  <div key={memory.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex gap-2 mb-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200 uppercase">
+                        {memory.type}
                       </span>
-                    ))}
+                    </div>
+                    {memory.title && <h4 className="font-semibold text-slate-900 mb-1.5">{memory.title}</h4>}
+                    <div className="text-sm text-slate-600">{renderContent(memory.content)}</div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {memory.tags?.map((tag) => (
+                        <span key={tag} className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))
+                ))
             )}
           </div>
         </section>
-
       </div>
     </div>
   );
